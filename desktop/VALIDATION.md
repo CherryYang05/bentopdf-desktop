@@ -1,46 +1,41 @@
 # 桌面验证记录
 
-验证日期：2026-11-28。基线：BentoPDF v2.8.12 / `f1d685bcf607c904f0c6fb385e8048974a2bc8b0`，官方 Simple ZIP SHA-256 已与发布 API 核对。
+验证日期：2026-11-28。上游基线为 BentoPDF v2.8.12 / `f1d685bcf607c904f0c6fb385e8048974a2bc8b0`。官方 Simple ZIP 的字节数、SHA-256 固定在 `upstream.lock.json`。
 
-## 已核对
+## 代码与运行环境
 
-- 当前根目录的上游 `src/`、`public/`、网页 package/lock、Vite 配置和 LICENSE 均未修改；原版 README 的归档 SHA-256 与原件一致。
-- `desktop/npm ci` 已干净安装，桌面壳 TypeScript 编译通过。
-- 原版中文首页在真实 Electron 中显示。最终桌面壳使用仅监听 `127.0.0.1` 的标准 HTTP 服务，端口写入 userData 并持久化；原版网页代码保持不变。
-- 上游 `_headers` 的 CSP 与隔离头沿用；renderer 无 Node.js 全局、无通用 IPC/preload。
-- 固定 CoherentPDF 2.5.5 随包提供，保留 AGPL-3.0-or-later 许可与上游说明。通过上游已有 WASM 设置键配置本机资源，不覆盖自定义服务地址。
-- **原版合并工具已实际通过**：新临时 profile、阻断外部 HTTP/HTTPS、导入 3 页与 2 页合成 PDF、点击原版合并按钮、经真实 Electron 下载通道保存，重开为 5 页；宽度顺序为 `[300, 310, 320, 300, 310]`，旋转均为 0。测试仅验证功能，不作为性能基准。
-- 保存路径由测试自动指定，未人工点选每一种系统保存对话框。
+- 根目录的上游 `src/`、`public/`、网页 package/lock、Vite 配置与 LICENSE 保持原样，原 README 完整存于 `README.upstream.md`。
+- 生成的站点有两项明确记录的中文字体兼容补丁：LibreOffice 加载本地字体，简体中文回退字体改为本地 TrueType。完整文件校验、来源与许可见 [高级验收](ADVANCED-VALIDATION.md)。
+- TypeScript 编译、4 项路径/安全头/HTTP 服务单测、2 项真实 Electron 回归通过。
+- 原版中文首页在 Electron 中显示。静态服务只监听 `127.0.0.1`，端口写入 userData；安全上下文、crossOriginIsolated、SharedArrayBuffer、本地偏好持久化检查通过。
+- 沿用上游 `_headers` 的 CSP 与隔离头，renderer 无 Node 全局，无通用 IPC/preload。
+- 固定 CoherentPDF 2.5.5 随包提供并保留许可，使用上游已有设置键配置本地 URL，不覆盖用户自定义地址。
+- 原版合并工具在临时 profile、阻断外部 HTTP/HTTPS 的条件下，3+2 页输入经实际下载保存后重开为 5 页，来源顺序与页面尺寸保留。
+- 11 项高级任务的合成样本验收、独立文件检查及限制见 [ADVANCED-VALIDATION.md](ADVANCED-VALIDATION.md)。
 
-## 当前构建状态
+测试自动指定下载保存路径，未人工点选所有系统保存对话框。测试使用公开合成样本，不作为性能或 OCR 准确率基准。
 
-- 本机最终回归：TypeScript 类型检查通过，4 项路径/安全头/HTTP 服务单测通过，2 项真实 Electron 测试通过。
-- [Windows/macOS CI 检查](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46122954069) **两平台均成功**，包括干净安装、类型编译、4 项单测、2 项桌面回归和未安装应用打包。基线提交 `c6fc41f`。
-- [安装器构建](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46123047370) 用于生成 Windows x64 NSIS、macOS arm64/x64 DMG 与 ZIP；实际状态及产物以该次运行记录为准。
-- Windows x64 NSIS [安装器产物](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46123047370/artifacts/15255040166)已成功构建并上传；测试产物保留 14 天。
-- 安装包均为未签名的测试构建，不代表 Windows 人工安装验收或 macOS 公证。
+## 平台与安装器
 
-## 本机 macOS 测试包
+早期壳基线提交 `c6fc41f` 的 [Windows/macOS CI](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46122954069) 已通过；[早期安装器构建](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46123047370) 已完成。它们不包含后续中文修复，不作为本次发布资产。
 
-以下为最终 loopback 版本，本机生成，尚未签名或公证。MiB 使用 1024² 字节。应用大小是常规文件逻辑字节合计，不重复跟随 Framework symlink，不含文件系统块开销。
+当前 [安装验收工作流](https://github.com/CherryYang05/bentopdf-desktop/actions/workflows/desktop-release.yml) 分别在原生 macOS arm64、macOS x64、Windows x64 runner 执行：
 
-| 产物 | 字节 | MiB | 实际执行 |
-| --- | ---: | ---: | --- |
-| arm64 DMG | 230,839,735 | 220.15 | 已构建且 DMG 镜像校验通过；其中 arm64 .app 已直接启动检查 |
-| Intel x64 DMG | 233,867,937 | 223.03 | 已构建且 DMG 镜像校验通过，未在 Intel 主机执行 |
-| arm64 ZIP | 251,443,231 | 239.79 | 构建完成 |
-| Intel x64 ZIP | 255,625,840 | 243.78 | 构建完成 |
-| arm64 .app | 539,555,460 | 514.56 | 中文工具列表、隔离环境、本地引擎和持久端口检查通过 |
-| Intel x64 .app | 543,730,240 | 518.54 | 构建完成，未在 Intel 主机执行 |
+1. 干净安装依赖、校验上游资源与字体、类型/协议/桌面/高级功能检查。
+2. 构建对应架构 DMG 或 NSIS，记录字节数、SHA-256、源码提交。
+3. Mac 只读挂载 DMG 并复制 .app；Windows 在临时目录进行当前用户安装。
+4. 启动安装后的应用，检查原版 UI、安全隔离、本地引擎；阻断外网并完成真实 3+2 页合并。
+5. 关闭应用、删除副本或卸载，检查临时 profile 与安装目录清理。
+6. 仅上传成功验收的安装器，聚合时再次核对原清单 SHA-256。
 
-arm64 DMG SHA-256：`7510e8162d112ce09c22c024fcf9caff7d887753b563ce272d8ef761d84be6e6`。
+Mac 默认 ad-hoc 签名，不需证书，验收要求 `codesign --verify --deep --strict` 成功；没有 Apple Developer ID/公证。Windows 未做发布者证书签名。自动验收不修改 quarantine、Gatekeeper、SmartScreen 或系统执行策略，也不等同于浏览器下载后的首次 Finder/交互式 SmartScreen 打开。
 
-x64 DMG SHA-256：`e3948bf15538bc8b917d1ec8dcf52d83625c77982a34dd23940fa62df8a3636b`。
+## 发布与体积
 
-官方站点、本地 CoherentPDF 与许可/版本记录合计 269,745,478 字节（257.25 MiB）。体积不代表运行内存需求。
+正式安装包与 SHA-256 从 [GitHub Releases](https://github.com/CherryYang05/bentopdf-desktop/releases) 获取；各平台字节数及源码提交以对应 Release 的 `package-manifest.json` 为准。早期本机包已被后续字体修复替代，不再在这里列旧体积。
 
-## 尚未覆盖
+安装器下载体积、安装后应用体积、运行内存是不同口径。完整安装包包含 Electron、官方工具资源、本地 CoherentPDF 与中文字体；保留功能，未通过删工具缩减体积。
 
-所有高级工具逐项验收、中文原文编辑/字体替换、OCR 准确率、Office 保真转换、大型扫描件峰值内存、数字签名/证书链、真实涂黑残留检查、Windows 人工安装、macOS 代码签名与公证。
+## 未覆盖
 
-当前封装直接继承上游行为与已知边界，不声称修复评估文档中提到的字体或恢复问题。
+全部工具逐项验收、任意复杂 Office 文档保真、所有中文字体/语言、XFA、完整证书链/吊销/时间戳、超大扫描件峰值内存、所有批注按钮、人工交互式安装、公证与应用商店上架。部分高级引擎与 OCR 资源仍需联网，不能据此宣称所有工具完全离线。

@@ -7,11 +7,47 @@ import { pipeline } from 'node:stream/promises';
 import { Readable, Transform } from 'node:stream';
 import { extract } from '@electron-internal/extract-zip';
 import { execFileSync } from 'node:child_process';
+import { applyCjkFontPatch, applyLocalCjkMapping } from '../patches/libreoffice-cjk-font.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const lock = JSON.parse(await readFile(join(desktop, 'upstream.lock.json'), 'utf8'));
 const cache = join(desktop, '.cache');
 const site = join(desktop, 'site');
+async function prepareCjkFont() {
+  const fonts = JSON.parse(await readFile(join(desktop, 'fonts.lock.json'), 'utf8'));
+  await mkdir(cache, { recursive: true });
+  for (const asset of [fonts.font, fonts.notice]) {
+    const path = join(cache, asset.name);
+    let bytes = await readFile(path).catch(() => undefined);
+    const valid = value => value && (!asset.bytes || value.length === asset.bytes) && createHash('sha256').update(value).digest('hex') === asset.sha256;
+    if (!valid(bytes)) {
+      const response = await fetch(`https://api.github.com/repos/${fonts.repository}/git/blobs/${asset.blob}`, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!response.ok) throw new Error(`CJK font download failed: HTTP ${response.status}`);
+      const blob = await response.json();
+      if (blob.encoding !== 'base64' || blob.sha !== asset.blob) throw new Error('Unexpected CJK font Git blob.');
+      bytes = Buffer.from(blob.content, 'base64');
+      if (!valid(bytes)) throw new Error('CJK font checksum mismatch.');
+      await writeFile(path, bytes);
+    }
+  }
+  const destination = join(site, 'desktop-engines/fonts');
+  await rm(destination, { recursive: true, force: true });
+  await mkdir(destination, { recursive: true });
+  await cp(join(cache, fonts.font.name), join(destination, fonts.font.name));
+  await cp(join(cache, fonts.notice.name), join(destination, 'OFL.txt'));
+  const worker = join(site, 'libreoffice-wasm/browser.worker.global.js');
+  const patch = applyCjkFontPatch(await readFile(worker));
+  await writeFile(worker, patch.bytes);
+  const loaders = (await readdir(join(site, 'assets'))).filter(name => /^font-loader-.*\.js$/.test(name));
+  if (loaders.length !== 1) throw new Error('Expected one upstream font-loader chunk. Review CJK mapping.');
+  const loader = join(site, 'assets', loaders[0]);
+  const mapping = applyLocalCjkMapping(await readFile(loader));
+  await writeFile(loader, mapping.bytes);
+  return { ...fonts, compatibilityPatches: [
+    { file: 'libreoffice-wasm/browser.worker.global.js', originalSha256: patch.originalSha256, patchedSha256: patch.patchedSha256 },
+    { file: `assets/${loaders[0]}`, originalSha256: mapping.originalSha256, patchedSha256: mapping.patchedSha256 },
+  ] };
+}
 async function prepareDesktopEngines() {
   const root = join(desktop, 'node_modules/coherentpdf');
   const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
@@ -29,9 +65,9 @@ async function prepareDesktopEngines() {
   const file = await readFile(join(destination, 'coherentpdf.browser.min.js'));
   const receiptPath = join(site, 'desktop-upstream.json');
   const receipt = JSON.parse(await readFile(receiptPath, 'utf8'));
-  receipt.desktopEngines = { coherentpdf: { version: metadata.version, license: metadata.license, browserFileSha256: createHash('sha256').update(file).digest('hex'), source: metadata.repository } };
+  receipt.desktopEngines = { coherentpdf: { version: metadata.version, license: metadata.license, browserFileSha256: createHash('sha256').update(file).digest('hex'), source: metadata.repository }, cjkFont: await prepareCjkFont() };
   await writeFile(receiptPath, JSON.stringify(receipt, null, 2) + '\n');
-  console.log('Prepared local CoherentPDF 2.5.5 and its upstream licence notices.');
+  console.log('Prepared local CoherentPDF, pinned CJK font and licence notices; applied the checked font compatibility patches.');
 }
 
 const sourceBuild = process.env.BENTOPDF_SITE_DIR;
@@ -94,5 +130,5 @@ try {
   await rm(site, { recursive: true, force: true });
   await rename(content, site);
   await prepareDesktopEngines();
-  console.log(`Prepared unmodified upstream ${lock.tag} ${lock.variant} site in desktop/site.`);
+  console.log(`Prepared upstream ${lock.tag} ${lock.variant} UI with recorded desktop engine resources and compatibility patch.`);
 } finally { await rm(staging, { recursive: true, force: true }); }

@@ -1,0 +1,124 @@
+name: Verified desktop release installers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verified-installers-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-installers:
+    name: Install and verify ${{ matrix.platform }} ${{ matrix.arch }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: darwin
+            arch: arm64
+            build: npm exec -- electron-builder --mac dmg --arm64 --config.mac.identity=- --publish never
+          - runner: macos-15-intel
+            platform: darwin
+            arch: x64
+            build: npm exec -- electron-builder --mac dmg --x64 --config.mac.identity=- --publish never
+          - runner: windows-2025
+            platform: win32
+            arch: x64
+            build: npm exec -- electron-builder --win nsis --x64 --publish never
+    runs-on: ${{ matrix.runner }}
+    env:
+      BENTOPDF_EXPECT_ARCH: ${{ matrix.arch }}
+      BENTOPDF_EXPECT_PLATFORM: ${{ matrix.platform }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Require a matching native runner
+        run: node -e "const a = require('node:assert/strict'); a.equal(process.arch, process.env.BENTOPDF_EXPECT_ARCH); a.equal(process.platform, process.env.BENTOPDF_EXPECT_PLATFORM)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install independent PDF verifiers
+        run: python -m pip install -r tests/requirements.txt
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: desktop/.cache
+          key: bentopdf-simple-${{ hashFiles('desktop/upstream.lock.json', 'desktop/fonts.lock.json') }}
+      - run: npm run prepare:site
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:desktop
+      - name: Verify advanced tools and exported PDF contents
+        run: npm run test:advanced
+      - name: Build this runner's native installer
+        run: ${{ matrix.build }}
+      - name: Write installer checksums and provenance
+        id: manifest
+        run: node scripts/write-package-manifest.mjs
+      - name: Install, run, process a real PDF, and remove
+        run: node --test --test-concurrency=1 tests/installed-package.test.mjs
+        env:
+          BENTOPDF_INSTALLER: ${{ steps.manifest.outputs.installer }}
+          BENTOPDF_PACKAGE_MANIFEST: ${{ steps.manifest.outputs.manifest }}
+      - name: Upload verified installers only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.exe
+            desktop/release/package-manifest-*.json
+            desktop/release/SHA256SUMS-*.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - name: Upload installation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installation-evidence-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            desktop/artifacts/installed-package-*
+            desktop/artifacts/advanced/report-*.json
+            desktop/artifacts/advanced/*.png
+            desktop/artifacts/advanced/*.pdf
+            desktop/artifacts/advanced/workflow*.json
+          if-no-files-found: warn
+          retention-days: 14
+  verified-bundle:
+    needs: verify-installers
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: verified-*
+          merge-multiple: true
+          path: desktop/release-bundle
+      - name: Create the combined release manifest
+        run: node scripts/write-package-manifest.mjs --directory release-bundle --combined
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bentopdf-release-verified
+          path: desktop/release-bundle/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+# Deliberately no GitHub Release creation or upload step: publication remains a separate user-authorized action.

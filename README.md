@@ -17,13 +17,13 @@
 | 桌面层 | Electron + TypeScript + electron-builder |
 | 许可 | AGPL-3.0-only；第三方组件保留各自许可 |
 
-Simple 是上游提供的自托管版本：保留全部 PDF 工具及其原版操作界面，精简官网宣传内容。网页资源在构建时下载并校验后随应用打包；另固定携带上游合并工具依赖的 CoherentPDF 2.5.5 与许可声明，桌面窗口加载本机资源。
+Simple 是上游提供的自托管版本：保留全部 PDF 工具及其原版操作界面，精简官网宣传内容。网页资源在构建时下载并校验后随应用打包；另固定携带 CoherentPDF 2.5.5、Noto 中文字体与许可声明，桌面窗口加载本机资源。
 
 ## 功能
 
 沿用上游已有的页面整理、合并/拆分、编辑/批注、表单、图片与 Office 转换、OCR、压缩、工作流等工具入口。完整工具说明见 [上游工具文档](https://www.bentopdf.com/docs/tools)。
 
-这里的“沿用”表示使用上游实现，不表示桌面端已经逐项验证所有工具。部分功能需要额外引擎、语言包或联网，具体条件与桌面验证记录见 [desktop/README.md](desktop/README.md)。不将“存在工具入口”视为功能验收通过。
+已有压缩、加解密、表单与扁平化、Word/Excel/PPT、中文/英文 OCR、原文编辑、签名完整性、工作流与遮盖的合成样本验收，见 [高级功能记录](desktop/ADVANCED-VALIDATION.md)。这不表示已经逐项验证所有工具。部分功能需要额外引擎、语言包或联网，具体条件与桌面验证记录见 [desktop/README.md](desktop/README.md)。不将“存在工具入口”视为功能验收通过。
 
 ## 开发与运行
 
@@ -63,7 +63,7 @@ npm run dist:mac   # 在 macOS 上构建 DMG / ZIP
 npm run dist:win   # 在 Windows 上构建 NSIS 安装器
 ```
 
-已通过 [Windows/macOS 桌面回归](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46122954069)。测试安装包在 [Desktop installers 构建产物](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46123047370) 下载，GitHub Actions 也提供后续手动打包流程。未提供签名证书时构建的是测试包；macOS 公证、Windows 签名与真实安装验收另行进行。实际运行与打包状态记在 [desktop/VALIDATION.md](desktop/VALIDATION.md)。
+已通过 [Windows/macOS 桌面回归](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46122954069)。测试安装包在 [Desktop installers 构建产物](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46123047370) 下载，GitHub Actions 也提供后续手动打包流程。Mac 默认使用无需证书的 ad-hoc 签名，未做 Apple 公证；Windows 未做发布者证书签名。个人使用无需购买证书，但系统可能要求确认。三个原生平台/架构的安装、启动、PDF 处理和卸载检查由 [安装验收流程](https://github.com/CherryYang05/bentopdf-desktop/actions/workflows/desktop-release.yml) 执行。实际运行与打包状态记在 [desktop/VALIDATION.md](desktop/VALIDATION.md)。
 
 ## 桌面层的范围
 
@@ -77,14 +77,14 @@ npm run dist:win   # 在 Windows 上构建 NSIS 安装器
 
 Electron 自带 Chromium/Node.js，因此完整安装包会明显大于网页 ZIP。体积优化依靠原版 Simple 资源、明确的打包白名单、ASAR 与安装器压缩，不删除工具来缩小数字。ASAR 本身不是压缩格式。安装包、安装后体积与内存是不同口径，以具体平台构建记录为准。
 
-**打包网页不等于所有高级功能都能完全离线运行。** 除已本地化的 CoherentPDF 外，上游部分 WASM、OCR worker/core、语言数据和字体仍按配置加载；数字签名验证或证书链获取也可能联网。完全隔离网络前需按上游自托管文档准备相应资源并逐项验证。
+**打包网页不等于所有高级功能都能完全离线运行。** 除已本地化的 CoherentPDF 与中文字体外，上游部分 WASM、OCR worker/core、语言数据和字体仍按配置加载；数字签名验证或证书链获取也可能联网。完全隔离网络前需按上游自托管文档准备相应资源并逐项验证。
 
 ## 二次开发与上游同步
 
 1. 根目录保留上游源码，桌面适配集中在 `desktop/`。
 2. `desktop/upstream.lock.json` 记录版本、资产与校验值。
 3. 升级时同时核对源码提交、官方发布包、SHA-256 和第三方许可。
-4. 保持上游 HTML/CSS 与工具逻辑原样；必要的桌面兼容补丁应小且有测试。
+4. 保持上游 UI 原样；当前两项中文字体补丁对完整上游资源文件核对 SHA-256，升级需显式复核。
 5. 上游文档保留于 [README.upstream.md](README.upstream.md)，桌面专属说明在 `desktop/`。
 
 ## 致谢与许可

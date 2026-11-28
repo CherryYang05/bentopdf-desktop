@@ -1,6 +1,6 @@
 # 桌面适配
 
-这里仅封装 BentoPDF 官方页面。`site/` 是生成目录，HTML、CSS、工具代码来自固定版本的官方 Simple 发布包，未添加另一套工作台。
+这里仅封装 BentoPDF 官方页面。`site/` 是生成目录，HTML、CSS 与工具来自固定版本的官方 Simple 发布包，未添加另一套工作台。构建时应用两项有完整校验和保护的中文字体兼容补丁，见 [高级验收](ADVANCED-VALIDATION.md)。
 
 ## 命令
 
@@ -20,7 +20,7 @@ npm run pack
 - `dist:mac` / `dist:win`：生成平台安装器，输出到 `release/`。
 - `test:desktop`：使用独立临时用户目录启动真实 Electron，避免修改日常应用数据。下载保存路径由测试替身指定；不等同人工验收每个系统对话框。
 
-原版截图与验证记录见 [VALIDATION.md](VALIDATION.md)。
+原版截图与验证记录见 [VALIDATION.md](VALIDATION.md)，高级功能样本、修复与复测见 [ADVANCED-VALIDATION.md](ADVANCED-VALIDATION.md)。
 
 ## 与网页版的关系
 
@@ -39,8 +39,8 @@ npm run pack
 | 原版首页、工具导航及已打包静态资源 | 随应用分发；真实桌面断网重载检查已列在验证记录 |
 | 合并 PDF | 随包 CoherentPDF 2.5.5；阻断外网下 3+2 页合并已验证 |
 | 其他基础页面处理 | 由上游实现，按具体测试任务记录结果 |
-| 原文编辑器 / PDFium | 使用上游随包资源，中文字体兼容仍继承上游行为；没有逐项验收 |
-| Office 转 PDF | 包含 LibreOffice 资源；仍需隔离环境、字体与文档语料验证 |
+| 原文编辑器 / PDFium | 使用随包资源与中文回退字体；中英文替换样本已验收，其他字体/排版需另测 |
+| Office 转 PDF | 包含 LibreOffice 与固定中文字体；Word/Excel/PPT 合成样本已验收 |
 | OCR | 需要 worker/core、语言包、文字层字体，默认配置可能联网获取 |
 | PyMuPDF / Ghostscript | 上游默认运行时按配置加载，需准备对应离线资源 |
 | 数字签名与验证 | 证书链、时间戳或吊销检查可能需要网络与代理配置 |
@@ -57,3 +57,9 @@ npm run pack
 - `electron-builder.yml`：白名单打包、图标、许可文件与安装器配置。
 
 根目录保留完整上游源码及许可；[README.upstream.md](../README.upstream.md) 是上游原始说明。[CONTRIBUTING.desktop.md](../CONTRIBUTING.desktop.md) 说明如何升级并同步源码与发布包。
+
+## 个人使用与签名
+
+Mac 默认使用无需证书的 ad-hoc 签名，构建后检查 bundle 结构完整性；没有 Developer ID 和 Apple 公证。Windows 包未使用发布者证书签名。个人使用不必购买证书，但从浏览器下载后，系统可能提示未知开发者或要求确认。按照系统提供的打开/允许流程处理；测试不删除 quarantine、不关闭 Gatekeeper/SmartScreen。
+
+安装器自动验收见 `tests/installed-package.test.mjs`：Mac 只读挂载 DMG、复制应用、启动并处理 PDF、删除副本并卸载镜像；Windows 在临时目录安装、启动、处理 PDF、卸载并检查清理。CI/CLI 启动不等于已测试浏览器下载后首次 Finder 打开或交互式 SmartScreen 提示。
