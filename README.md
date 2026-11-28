@@ -8,9 +8,11 @@
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/CherryYang05/bentopdf-desktop/releases) 获取安装包：Apple Silicon Mac 选 `mac-arm64.dmg`，Intel Mac 选 `mac-x64.dmg`，Windows 选 `win-x64.exe`。同一 Release 附带 SHA-256、源码提交及验收记录。
+从 [v0.1.0 Release](https://github.com/CherryYang05/bentopdf-desktop/releases/tag/desktop-v0.1.0) 获取安装包：Apple Silicon Mac 选 `mac-arm64.dmg`，Intel Mac 选 `mac-x64.dmg`，Windows 选 `win-x64.exe`。同一 Release 附带 SHA-256、源码提交及验收记录。
 
 Mac 使用免费 ad-hoc 签名，尚未 Apple 公证；Windows 未做发布者证书签名。个人使用无需购买证书，但首次运行可能出现系统确认提示。
+
+Windows x64、Mac arm64 / x64 均已通过 [发布前完整验收](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46129828736) 与 [发布后重新下载、安装、PDF 处理及卸载检查](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46131647730)。功能样本共 11 项，另有真实 Office worker 卡住后的恢复测试。中文 OCR 在 Mac arm64 的控制样本中有误识，仍需校对；各项结果与边界见 Release 附带的验收报告。
 
 ## 采用的版本
 
