@@ -63,7 +63,7 @@ npm run dist:mac   # 在 macOS 上构建 DMG / ZIP
 npm run dist:win   # 在 Windows 上构建 NSIS 安装器
 ```
 
-GitHub Actions 提供 Windows/macOS 检查及手动打包流程。未提供签名证书时构建的是测试包；macOS 公证、Windows 签名与真实安装验收另行进行。实际运行与打包状态记在 [desktop/VALIDATION.md](desktop/VALIDATION.md)。
+已通过 [Windows/macOS 桌面回归](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46122954069)。测试安装包在 [Desktop installers 构建产物](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46123047370) 下载，GitHub Actions 也提供后续手动打包流程。未提供签名证书时构建的是测试包；macOS 公证、Windows 签名与真实安装验收另行进行。实际运行与打包状态记在 [desktop/VALIDATION.md](desktop/VALIDATION.md)。
 
 ## 桌面层的范围
 
