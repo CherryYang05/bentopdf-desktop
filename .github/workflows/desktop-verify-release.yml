@@ -1,0 +1,84 @@
+name: Verify published desktop installers
+on:
+  workflow_dispatch:
+    inputs:
+      releaseTag:
+        description: Published desktop release tag
+        required: true
+        default: desktop-v0.1.0
+permissions:
+  contents: read
+jobs:
+  verify-download:
+    name: Download and install ${{ matrix.platform }} ${{ matrix.arch }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: darwin
+            arch: arm64
+          - runner: macos-15-intel
+            platform: darwin
+            arch: x64
+          - runner: windows-2025
+            platform: win32
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    env:
+      BENTOPDF_RELEASE_TAG: ${{ inputs.releaseTag }}
+      BENTOPDF_EXPECT_ARCH: ${{ matrix.arch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.releaseTag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Download published assets and verify source provenance
+        id: download
+        run: |
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { readFile, mkdir, appendFile } from 'node:fs/promises';
+          import { resolve, join } from 'node:path';
+          assert.equal(process.arch, process.env.BENTOPDF_EXPECT_ARCH);
+          const directory = resolve('release-published');
+          await mkdir(directory, { recursive: true });
+          const tag = process.env.BENTOPDF_RELEASE_TAG;
+          const base = ['release','download',tag,'--repo',process.env.GITHUB_REPOSITORY,'--dir',directory];
+          execFileSync('gh', [...base,'--pattern','package-manifest.json'], { stdio: 'inherit' });
+          const manifestPath = join(directory, 'package-manifest.json');
+          const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+          const commit = execFileSync('git', ['rev-parse','HEAD'], { encoding: 'utf8' }).trim();
+          assert.equal(manifest.sourceCommit, commit);
+          const extension = process.platform === 'darwin' ? '.dmg' : '.exe';
+          const artifact = manifest.artifacts.find(a => a.platform === process.platform && a.arch === process.arch && a.name.endsWith(extension));
+          assert.ok(artifact);
+          assert.equal(artifact.name, artifact.name.replace(/[\\/]/g,''));
+          execFileSync('gh', [...base,'--pattern',artifact.name], { stdio: 'inherit' });
+          await appendFile(process.env.GITHUB_OUTPUT, `installer=${join(directory,artifact.name)}\nmanifest=${manifestPath}\n`);
+          JS
+      - name: Verify checksum, install, run PDF task, and remove
+        run: node --test --test-concurrency=1 tests/installed-package.test.mjs
+        env:
+          BENTOPDF_INSTALLER: ${{ steps.download.outputs.installer }}
+          BENTOPDF_PACKAGE_MANIFEST: ${{ steps.download.outputs.manifest }}
+      - name: Upload verification of the published bytes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-verification-${{ matrix.platform }}-${{ matrix.arch }}
+          path: desktop/artifacts/installed-package-*
+          if-no-files-found: warn
+          retention-days: 14

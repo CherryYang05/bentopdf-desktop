@@ -6,6 +6,12 @@
 
 本仓库是社区桌面封装，不是 BentoPDF 官方桌面发行版。上游贡献者拥有其代码与品牌的相应权利。
 
+## 下载
+
+从 [GitHub Releases](https://github.com/CherryYang05/bentopdf-desktop/releases) 获取安装包：Apple Silicon Mac 选 `mac-arm64.dmg`，Intel Mac 选 `mac-x64.dmg`，Windows 选 `win-x64.exe`。同一 Release 附带 SHA-256、源码提交及验收记录。
+
+Mac 使用免费 ad-hoc 签名，尚未 Apple 公证；Windows 未做发布者证书签名。个人使用无需购买证书，但首次运行可能出现系统确认提示。
+
 ## 采用的版本
 
 | 项目 | 固定值 |
