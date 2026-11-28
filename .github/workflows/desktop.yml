@@ -1,0 +1,44 @@
+name: Desktop checks
+on:
+  push:
+    branches: [desktop]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: desktop/.cache
+          key: bentopdf-simple-${{ hashFiles('desktop/upstream.lock.json') }}
+      - run: npm run prepare:site
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:desktop
+      - run: npm run pack
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bentopdf-desktop-${{ matrix.os }}
+          path: desktop/release/
+          retention-days: 7

@@ -61,3 +61,10 @@ bentopdf-pymupdf-wasm/
 /security-headers-docs.conf
 /dist-*.zip
 /docs/.vitepress/cache/
+
+# Desktop generated assets and test output
+/desktop/site/
+/desktop/.cache/
+/desktop/release/
+/desktop/artifacts/
+/desktop/test-results/
