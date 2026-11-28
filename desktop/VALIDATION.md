@@ -5,7 +5,7 @@
 ## 代码与运行环境
 
 - 根目录的上游 `src/`、`public/`、网页 package/lock、Vite 配置与 LICENSE 保持原样，原 README 完整存于 `README.upstream.md`。
-- 生成的站点有两项明确记录的中文字体兼容补丁：LibreOffice 加载本地字体，简体中文回退字体改为本地 TrueType。完整文件校验、来源与许可见 [高级验收](ADVANCED-VALIDATION.md)。
+- 生成的站点有三项明确记录的桌面兼容补丁：LibreOffice 加载本地字体，简体中文回退字体改为本地 TrueType，Office worker 超时终止与一次重试。完整文件校验、来源与许可见 [高级验收](ADVANCED-VALIDATION.md)。
 - TypeScript 编译、4 项路径/安全头/HTTP 服务单测、2 项真实 Electron 回归通过。
 - 原版中文首页在 Electron 中显示。静态服务只监听 `127.0.0.1`，端口写入 userData；安全上下文、crossOriginIsolated、SharedArrayBuffer、本地偏好持久化检查通过。
 - 沿用上游 `_headers` 的 CSP 与隔离头，renderer 无 Node 全局，无通用 IPC/preload。

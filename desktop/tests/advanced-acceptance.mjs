@@ -166,6 +166,55 @@ for (const [name, tool, input, markers, pages] of [
   return { pages: result.pages, preserved: markers };
 });
 
+await run('office-recovery', async () => {
+  await window.addInitScript(() => {
+    const WorkerOriginal = window.Worker;
+    globalThis.__officeFault = { blocked: 0, terminated: 0, created: 0 };
+    window.Worker = class extends WorkerOriginal {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', event => {
+          if (event.data?.type === 'desktop-acceptance-blocked') globalThis.__officeFault.blocked++;
+        });
+      }
+      postMessage(message, ...options) {
+        if (message?.type === 'init' && String(message.sofficeJs).includes('/libreoffice-wasm/')) {
+          this.officeAcceptanceWorker = true; globalThis.__officeFault.created++;
+        }
+        return super.postMessage(message, ...options);
+      }
+      terminate() {
+        if (this.officeAcceptanceWorker) globalThis.__officeFault.terminated++;
+        return super.terminate();
+      }
+    };
+    const timerOriginal = window.setTimeout;
+    let first = true;
+    window.setTimeout = function(callback, delay, ...args) {
+      // Accelerate only the first recovery deadline; the retry has its real 90s budget.
+      if (delay === 90_000 && first) { first = false; delay = 1200; }
+      return timerOriginal.call(this, callback, delay, ...args);
+    };
+  });
+  let firstWorker = true;
+  await window.route('**/libreoffice-wasm/browser.worker.global.js', async route => {
+    if (!firstWorker) return route.continue();
+    firstWorker = false;
+    const response = await route.fetch();
+    const block = 'self.addEventListener("message",event=>{if(event.data?.type==="convert"){event.stopImmediatePropagation();self.postMessage({type:"desktop-acceptance-blocked"});while(true){}}});\n';
+    const headers = { ...response.headers() }; delete headers['content-length'];
+    await route.fulfill({ response, headers, body: block + await response.text() });
+  });
+  await go('word-to-pdf', 'office.docx');
+  const path = await processPdf('office-recovered.pdf', 180_000);
+  const pdf = inspect(path);
+  assert.match(pdf.text, /BENTO OFFICE AUDIT/); assert.ok(pdf.text.includes('中文文档转换验收'));
+  const state = await window.evaluate(() => globalThis.__officeFault);
+  assert.equal(state.blocked, 1); assert.equal(state.created, 2); assert.equal(state.terminated, 1);
+  assert.ok(diagnostics.some(item => item.message?.includes('[Desktop Office recovery]')));
+  return { faultInjection: 'infinite loop in the first Office worker on convert', firstDeadlineAcceleratedMs: 1200, ...state, realPdfAfterWorkerRestart: true };
+});
+
 for (const [name, input, lang] of [
   ['ocr-english', 'scan-english.pdf', 'eng'],
   ['ocr-chinese', 'scan-chinese.pdf', 'chi_sim'],

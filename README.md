@@ -90,7 +90,7 @@ Electron 自带 Chromium/Node.js，因此完整安装包会明显大于网页 ZI
 1. 根目录保留上游源码，桌面适配集中在 `desktop/`。
 2. `desktop/upstream.lock.json` 记录版本、资产与校验值。
 3. 升级时同时核对源码提交、官方发布包、SHA-256 和第三方许可。
-4. 保持上游 UI 原样；当前两项中文字体补丁对完整上游资源文件核对 SHA-256，升级需显式复核。
+4. 保持上游 UI 原样；当前字体与 Office 恢复补丁对完整上游资源文件核对 SHA-256，升级需显式复核。
 5. 上游文档保留于 [README.upstream.md](README.upstream.md)，桌面专属说明在 `desktop/`。
 
 ## 致谢与许可

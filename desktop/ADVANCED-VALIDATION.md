@@ -24,14 +24,17 @@
 
 首轮 Mac arm64 CI 出现过一次 Excel 文档加载等待超时，本机复跑通过；该现象保留为 Office WASM 的稳定性观察项，后续运行结果以报告为准。中文 OCR 在该 CI 样本中有一字误识。OCR 验收现比较全部四行语料的字符误差率（忽略空白、标点，阈值 10%），并严格要求导出文字与本次识别结果一致；报告记录实际误差，不声明百分百识别正确。
 
-## 中文兼容补丁
+## 桌面兼容补丁
 
-上游 UI、HTML/CSS、工具布局保持原样。构建脚本仅对生成资源应用两项字体适配：
+上游 UI、HTML/CSS、工具布局保持原样。构建脚本仅对生成资源应用三项兼容适配：
 
 1. LibreOffice worker 先获取随包 Noto Sans SC 字体，在 WASM preRun 阶段装入虚拟文件系统，再启动引擎，修复 Word 中文缺字。
 2. 上游简体中文回退字体 URL 指向同一份本地 TrueType 字体，避免 CDN 等待及 OCR 的 CFF 子集兼容问题。
+3. Office 转换超过 90 秒无返回时，实际终止旧 worker、拒绝并清理待处理请求、释放旧 Blob URL，重新启动引擎并重试一次；第二次仍超时则通过原版错误提示结束。此恢复不等于已查明或修复 WASM 内部挂起的根因。大文档可能触及该时间限制。
 
-字体 Git blob、字节数、SHA-256 和 OFL 许可固定在 `fonts.lock.json`；补丁在 `patches/libreoffice-cjk-font.mjs`。每次应用核对完整上游文件 SHA-256，版本变化时停止构建，要求维护者复核。安装包内的 `site/desktop-upstream.json` 记录原始和修改后的文件校验和。未改根目录上游源码。
+字体 Git blob、字节数、SHA-256 和 OFL 许可固定在 `fonts.lock.json`；补丁在 `patches/libreoffice-cjk-font.mjs`。Office 恢复补丁位于 `patches/office-recovery.mjs`。故障注入测试在首个真实 Office worker 的转换请求中执行无限循环，将第一次 90 秒期限临时加速为 1.2 秒；确认旧 worker 被终止、新 worker 成功导出中文 PDF。正常转换及第二次尝试保留原时间预算。功能样本共 11 项，另有这一项恢复测试。
+
+每次应用核对完整上游文件 SHA-256，版本变化时停止构建，要求维护者复核。安装包内的 `site/desktop-upstream.json` 记录原始和修改后的文件校验和。未改根目录上游源码。
 
 ## 重跑
 

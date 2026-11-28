@@ -32,7 +32,9 @@ async function closeBrowser(browser) {
     await Promise.race([browser.close().catch(() => {}), new Promise(resolve => { timer = setTimeout(resolve, 5000); })]);
   } finally { clearTimeout(timer); }
 }
-const powershell = (action, file, destination) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', join(desktopRoot, 'scripts/windows-package-check.ps1'), '-Action', action, '-File', file, ...(destination ? ['-Destination', destination] : [])]);
+// Keep the PowerShell host consistent with the runner's PSModulePath. Launching
+// Windows PowerShell 5 from a pwsh 7 job can load incompatible module manifests.
+const powershell = (action, file, destination) => run(process.env.BENTOPDF_POWERSHELL || 'pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', join(desktopRoot, 'scripts/windows-package-check.ps1'), '-Action', action, '-File', file, ...(destination ? ['-Destination', destination] : [])]);
 
 export async function installPackage(installer, temporary, report) {
   const destination = join(temporary, 'installed');
@@ -69,18 +71,26 @@ export async function installPackage(installer, temporary, report) {
       if (mounted) { await run('hdiutil', ['detach', mountpoint]); report.imageDetached = true; }
     }
   }
-  await powershell('Install', installer, destination);
-  report.installation = { method: 'NSIS /S /currentuser with explicit temporary /D destination' };
-  const executable = join(destination, 'BentoPDF Desktop.exe');
-  assert.ok(await exists(executable), 'The NSIS-installed executable must exist at the requested destination');
-  const bytes = await readFile(executable);
-  const offset = bytes.readUInt32LE(0x3c);
-  const machine = bytes.readUInt16LE(offset + 4);
-  report.binaryArchitecture = machine === 0x8664 ? 'x64' : machine === 0xaa64 ? 'arm64' : `PE-${machine.toString(16)}`;
-  assert.equal(report.binaryArchitecture, process.arch);
-  report.signing = { installer: JSON.parse((await powershell('Inspect', installer)).stdout), executable: JSON.parse((await powershell('Inspect', executable)).stdout) };
-  report.installedVersion = report.signing.executable.productVersion;
-  return { executable, resources: join(destination, 'resources'), destination };
+  const installed = { executable: join(destination, 'BentoPDF Desktop.exe'), resources: join(destination, 'resources'), destination };
+  try {
+    await powershell('Install', installer, destination);
+    report.installation = { method: 'NSIS /S /currentuser with explicit temporary /D destination' };
+    const executable = join(destination, 'BentoPDF Desktop.exe');
+    assert.ok(await exists(executable), 'The NSIS-installed executable must exist at the requested destination');
+    const bytes = await readFile(executable);
+    const offset = bytes.readUInt32LE(0x3c);
+    const machine = bytes.readUInt16LE(offset + 4);
+    report.binaryArchitecture = machine === 0x8664 ? 'x64' : machine === 0xaa64 ? 'arm64' : `PE-${machine.toString(16)}`;
+    assert.equal(report.binaryArchitecture, process.arch);
+    report.signing = { installer: JSON.parse((await powershell('Inspect', installer)).stdout), executable: JSON.parse((await powershell('Inspect', executable)).stdout) };
+    report.installedVersion = report.signing.executable.productVersion;
+    return installed;
+  } catch (error) {
+    // Let the caller run the NSIS uninstaller even when post-install metadata
+    // inspection fails before this function can return the installed location.
+    if (await exists(installed.executable)) error.installedPackage = installed;
+    throw error;
+  }
 }
 
 export async function removePackage(installed, report) {

@@ -1,6 +1,6 @@
 # 桌面适配
 
-这里仅封装 BentoPDF 官方页面。`site/` 是生成目录，HTML、CSS 与工具来自固定版本的官方 Simple 发布包，未添加另一套工作台。构建时应用两项有完整校验和保护的中文字体兼容补丁，见 [高级验收](ADVANCED-VALIDATION.md)。
+这里仅封装 BentoPDF 官方页面。`site/` 是生成目录，HTML、CSS 与工具来自固定版本的官方 Simple 发布包，未添加另一套工作台。构建时应用三项有完整校验和保护的桌面兼容补丁，见 [高级验收](ADVANCED-VALIDATION.md)。
 
 ## 命令
 
@@ -63,3 +63,5 @@ npm run pack
 Mac 默认使用无需证书的 ad-hoc 签名，构建后检查 bundle 结构完整性；没有 Developer ID 和 Apple 公证。Windows 包未使用发布者证书签名。个人使用不必购买证书，但从浏览器下载后，系统可能提示未知开发者或要求确认。按照系统提供的打开/允许流程处理；测试不删除 quarantine、不关闭 Gatekeeper/SmartScreen。
 
 安装器自动验收见 `tests/installed-package.test.mjs`：Mac 只读挂载 DMG、复制应用、启动并处理 PDF、删除副本并卸载镜像；Windows 在临时目录安装、启动、处理 PDF、卸载并检查清理。CI/CLI 启动不等于已测试浏览器下载后首次 Finder 打开或交互式 SmartScreen 提示。
+
+Windows 安装验收脚本使用 PowerShell 7（`pwsh.exe`），可通过 `BENTOPDF_POWERSHELL` 指定匹配当前模块环境的宿主；应用本身不需要安装 PowerShell。

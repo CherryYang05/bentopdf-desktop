@@ -54,6 +54,8 @@ jobs:
           path: desktop/.cache
           key: bentopdf-simple-${{ hashFiles('desktop/upstream.lock.json', 'desktop/fonts.lock.json') }}
       - run: npm run prepare:site
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

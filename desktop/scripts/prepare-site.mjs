@@ -8,6 +8,7 @@ import { Readable, Transform } from 'node:stream';
 import { extract } from '@electron-internal/extract-zip';
 import { execFileSync } from 'node:child_process';
 import { applyCjkFontPatch, applyLocalCjkMapping } from '../patches/libreoffice-cjk-font.mjs';
+import { applyOfficeRecovery } from '../patches/office-recovery.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const lock = JSON.parse(await readFile(join(desktop, 'upstream.lock.json'), 'utf8'));
@@ -21,7 +22,7 @@ async function prepareCjkFont() {
     let bytes = await readFile(path).catch(() => undefined);
     const valid = value => value && (!asset.bytes || value.length === asset.bytes) && createHash('sha256').update(value).digest('hex') === asset.sha256;
     if (!valid(bytes)) {
-      const response = await fetch(`https://api.github.com/repos/${fonts.repository}/git/blobs/${asset.blob}`, { headers: { Accept: 'application/vnd.github+json' } });
+      const response = await fetch(`https://api.github.com/repos/${fonts.repository}/git/blobs/${asset.blob}`, { headers: { Accept: 'application/vnd.github+json', ...(process.env.GH_TOKEN ? { Authorization: `Bearer ${process.env.GH_TOKEN}` } : {}) } });
       if (!response.ok) throw new Error(`CJK font download failed: HTTP ${response.status}`);
       const blob = await response.json();
       if (blob.encoding !== 'base64' || blob.sha !== asset.blob) throw new Error('Unexpected CJK font Git blob.');
@@ -43,9 +44,15 @@ async function prepareCjkFont() {
   const loader = join(site, 'assets', loaders[0]);
   const mapping = applyLocalCjkMapping(await readFile(loader));
   await writeFile(loader, mapping.bytes);
+  const officeLoaders = (await readdir(join(site, 'assets'))).filter(name => /^libreoffice-loader-.*\.js$/.test(name));
+  if (officeLoaders.length !== 1) throw new Error('Expected one LibreOffice loader. Review worker recovery patch.');
+  const officePath = join(site, 'assets', officeLoaders[0]);
+  const office = applyOfficeRecovery(await readFile(officePath));
+  await writeFile(officePath, office.bytes);
   return { ...fonts, compatibilityPatches: [
     { file: 'libreoffice-wasm/browser.worker.global.js', originalSha256: patch.originalSha256, patchedSha256: patch.patchedSha256 },
     { file: `assets/${loaders[0]}`, originalSha256: mapping.originalSha256, patchedSha256: mapping.patchedSha256 },
+    { file: `assets/${officeLoaders[0]}`, originalSha256: office.originalSha256, patchedSha256: office.patchedSha256 },
   ] };
 }
 async function prepareDesktopEngines() {

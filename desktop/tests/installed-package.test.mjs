@@ -125,6 +125,7 @@ test('the real installer installs, runs the stock PDF tool, and is removed clean
     await removePackage(installed, report); installed = undefined;
     report.outcome = 'passed';
   } catch (error) {
+    installed ??= error.installedPackage;
     failure = error;
     report.outcome = 'failed'; report.error = error instanceof Error ? error.message : String(error);
     await application?.page.screenshot({ path: join(artifacts, `${id}-failure.png`) }).catch(() => {});
