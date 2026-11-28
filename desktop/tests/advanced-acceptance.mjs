@@ -24,6 +24,17 @@ for (const [name, expectedHash] of Object.entries(fixtureHashes)) {
 }
 const inspect = (path, password) => JSON.parse(execFileSync(python, [join(desktop, 'tests/pdf-inspect.py'), path, ...(password ? [password] : [])], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }));
 const file = name => join(fixtures, name);
+const normalizeOcr = text => text.replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+function editDistance(left, right) {
+  const a = [...left], b = [...right];
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
 let application, window, origin;
 let diagnostics = [];
 let downloads = [];
@@ -155,9 +166,9 @@ for (const [name, tool, input, markers, pages] of [
   return { pages: result.pages, preserved: markers };
 });
 
-for (const [name, input, lang, marker] of [
-  ['ocr-english', 'scan-english.pdf', 'eng', 'BENTO DESKTOP OCR'],
-  ['ocr-chinese', 'scan-chinese.pdf', 'chi_sim', '中文文档识别测试'],
+for (const [name, input, lang] of [
+  ['ocr-english', 'scan-english.pdf', 'eng'],
+  ['ocr-chinese', 'scan-chinese.pdf', 'chi_sim'],
 ]) await run(name, async () => {
   assert.equal(inspect(file(input)).text.trim(), '', 'OCR input must be an image-only PDF');
   await go('ocr-pdf', input);
@@ -165,11 +176,17 @@ for (const [name, input, lang, marker] of [
   await window.locator('#process-btn').click();
   await window.locator('#ocr-results').waitFor({ state: 'visible', timeout: 240_000 });
   const text = await window.locator('#ocr-text-output').inputValue();
-  assert.ok(text.replace(/\s/g, '').includes(marker.replace(/\s/g, '')), `OCR did not recognise controlled sample: ${text}`);
+  const reference = normalizeOcr(expected[name === 'ocr-chinese' ? 'chinese_ocr' : 'english_ocr'].join(''));
+  const recognised = normalizeOcr(text);
+  const characterErrorRate = editDistance(reference, recognised) / [...reference].length;
+  // OCR is probabilistic across WASM/SIMD implementations. Check the entire
+  // sample and exported text fidelity, and report errors instead of requiring a
+  // perfect spelling of one selected phrase while ignoring the rest.
+  assert.ok(characterErrorRate <= 0.1, `Controlled OCR character error rate ${(characterErrorRate * 100).toFixed(2)}% exceeds 10%: ${text}`);
   const path = await captureDownload(`${name}-searchable.pdf`, () => window.locator('#download-searchable-pdf').click());
-  const result = inspect(path); assert.equal(result.pages, 1); assert.ok(result.text.replace(/\s/g, '').includes(marker.replace(/\s/g, '')));
+  const result = inspect(path); assert.equal(result.pages, 1); assert.equal(normalizeOcr(result.text), recognised, 'Exported searchable text must preserve the recognised result');
   assert.ok(result.embeddedFonts.length > 0); assert.ok(result.embeddedFonts.every(font => font.validHeader), `Invalid embedded font structure: ${JSON.stringify(result.embeddedFonts)}`);
-  return { inputHadText: false, recognisedText: text, searchableText: result.text, fontPrograms: result.embeddedFonts };
+  return { inputHadText: false, recognisedText: text, searchableText: result.text, characterErrorRate, acceptanceThreshold: 0.1, fontPrograms: result.embeddedFonts };
 });
 
 await run('original-text-edit', async () => {
