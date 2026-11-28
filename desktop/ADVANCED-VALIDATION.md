@@ -28,7 +28,7 @@
 
 上游 UI、HTML/CSS、工具布局保持原样。构建脚本仅对生成资源应用两项字体适配：
 
-1. LibreOffice worker 在启动引擎前加载随包 Noto Sans SC 字体，修复 Word 中文缺字。
+1. LibreOffice worker 先获取随包 Noto Sans SC 字体，在 WASM preRun 阶段装入虚拟文件系统，再启动引擎，修复 Word 中文缺字。
 2. 上游简体中文回退字体 URL 指向同一份本地 TrueType 字体，避免 CDN 等待及 OCR 的 CFF 子集兼容问题。
 
 字体 Git blob、字节数、SHA-256 和 OFL 许可固定在 `fonts.lock.json`；补丁在 `patches/libreoffice-cjk-font.mjs`。每次应用核对完整上游文件 SHA-256，版本变化时停止构建，要求维护者复核。安装包内的 `site/desktop-upstream.json` 记录原始和修改后的文件校验和。未改根目录上游源码。
