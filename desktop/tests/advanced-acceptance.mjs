@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile, stat, mkdtemp, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -16,6 +17,11 @@ process.env.BENTOPDF_OPENSSL = openssl;
 const filter = process.env.BENTOPDF_ADVANCED_CASES?.split(',');
 const report = { date: new Date().toISOString(), platform: process.platform, architecture: process.arch, cases: [] };
 const expected = JSON.parse(await readFile(join(fixtures, 'expected.json'), 'utf8'));
+const fixtureHashes = JSON.parse(await readFile(join(fixtures, 'checksums.json'), 'utf8'));
+for (const [name, expectedHash] of Object.entries(fixtureHashes)) {
+  const actual = createHash('sha256').update(await readFile(join(fixtures, name))).digest('hex');
+  assert.equal(actual, expectedHash, `Fixture bytes changed: ${name}. Check binary Git attributes and regenerate checksums only after reviewing the fixture.`);
+}
 const inspect = (path, password) => JSON.parse(execFileSync(python, [join(desktop, 'tests/pdf-inspect.py'), path, ...(password ? [password] : [])], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }));
 const file = name => join(fixtures, name);
 let application, window, origin;
