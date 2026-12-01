@@ -14,6 +14,8 @@ Mac 使用免费 ad-hoc 签名，尚未 Apple 公证；Windows 未做发布者�
 
 Windows x64、Mac arm64 / x64 均已通过 [发布前完整验收](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46129828736) 与 [发布后重新下载、安装、PDF 处理及卸载检查](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46131647730)。功能样本共 11 项，另有真实 Office worker 卡住后的恢复测试。中文 OCR 在 Mac arm64 的控制样本中有误识，仍需校对；各项结果与边界见 Release 附带的验收报告。
 
+**2026-12-01 补测：**公开安装包在 Apple Silicon、Windows x64 和 Intel Mac 上的安装、启动及离线合并均通过。完整高级样本中，Apple Silicon 与 Windows 为 12/12；Intel Mac 为 8/12，Word、Excel、PPT 和 Office 恢复任务在引擎初始化 69% 超时。因此暂不承诺 Intel Mac 的 Office 转换正常。[Windows 复验](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46594605722/job/142460511711) · [Intel 失败记录](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46594605722/job/142460511552)。0.1.1 兼容修复仍是实验候选，尚未通过 Intel 完整验收，也未发布。
+
 ## 采用的版本
 
 | 项目 | 固定值 |
