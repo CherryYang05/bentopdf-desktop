@@ -20,3 +20,9 @@ LibreOfficeKit 本身负责初始化转换器。固定版本的 Emscripten glue 
 `npm run test:advanced` 保持原验收期限和 12 项样本不变，验证 Word、Excel、PPT 的内容与输出，以及 Office worker 故障恢复。跨平台安装验收仍需在对应原生 runner 上执行，不能用 Rosetta 或本机 arm64 的结果代替 Intel / Windows 结果。
 
 修复候选版本为 0.1.1；未发布新的 Release，也没有覆盖公开的 0.1.0 安装包。候选是否通过完整跨平台验收，以对应 GitHub Actions 和本机报告为准。
+
+## 2026-12-01 候选验收状态
+
+候选源码 `2d235a7` 在本机 Apple Silicon 的 12 项高级样本、DMG 安装/合并/清理、两次打包应用 Word 冷启动中通过；原生 Windows 的 12 项样本、两次 Word 冷启动、NSIS 安装/合并/卸载也通过。
+
+Intel 的单次带请求拦截实验曾成功，但正式候选的两次冷启动回归均失败（各约 52 秒），随后测试进程未退出。该次 [CI](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46606906719/job/142501894593) 已人工取消，缺少单项错误报告，不能据此区分转换初始化与测试进程清理问题。候选尚未通过 Intel 完整验收，不能视为跨平台修复完成或正式可发布版本。
