@@ -6,10 +6,16 @@ on:
   pull_request:
     paths: ['desktop/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
+    inputs:
+      officeProbe:
+        description: Run the focused Intel Office initialization diagnostic
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   check:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.officeProbe }}
     strategy:
       fail-fast: false
       matrix:
@@ -43,4 +49,40 @@ jobs:
         with:
           name: bentopdf-desktop-${{ matrix.os }}
           path: desktop/release/
+          retention-days: 7
+  office-probe:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.officeProbe }}
+    runs-on: macos-15-intel
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: desktop/.cache
+          key: bentopdf-simple-${{ hashFiles('desktop/upstream.lock.json', 'desktop/fonts.lock.json') }}
+      - run: npm run prepare:site
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm run build
+      - name: Exercise one real Office initialization and conversion
+        run: node tests/office-init-probe.mjs
+        env:
+          BENTOPDF_PROBE_LABEL: native-intel-baseline
+          BENTOPDF_PROBE_TIMEOUT: '120000'
+          BENTOPDF_PROBE_NO_MAIN: '1'
+          BENTOPDF_PROBE_POOL: '8'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intel-office-initialization
+          path: desktop/artifacts/office-init-probe/
           retention-days: 7

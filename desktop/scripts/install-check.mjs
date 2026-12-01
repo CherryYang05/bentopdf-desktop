@@ -108,10 +108,10 @@ export async function removePackage(installed, report) {
 }
 
 /** Launch the installed binary without Playwright's Electron loader or product-code changes. */
-export async function launchInstalled(executable, profile) {
+export async function launchInstalled(executable, profile, extraArgs = []) {
   const environment = { ...process.env };
   delete environment.ELECTRON_RUN_AS_NODE;
-  const child = spawn(executable, ['--remote-debugging-port=0', `--user-data-dir=${profile}`], { env: environment, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: false });
+  const child = spawn(executable, [...extraArgs, '--remote-debugging-port=0', `--user-data-dir=${profile}`], { env: environment, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: false });
   let browser;
   let output = '';
   try {
