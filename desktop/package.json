@@ -1,6 +1,6 @@
 {
   "name": "bentopdf-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Unofficial Electron desktop packaging of the BentoPDF web UI",
   "author": "CherryYang05",
@@ -18,7 +18,7 @@
     "dev": "electron .",
     "start": "electron .",
     "test": "npm run build && node --test tests/protocol.test.cjs",
-    "test:desktop": "node --test --test-concurrency=1 tests/desktop.test.mjs tests/pdf-tools.test.mjs",
+    "test:desktop": "node --test --test-concurrency=1 tests/compatibility-patches.test.mjs tests/desktop.test.mjs tests/pdf-tools.test.mjs tests/office-startup.test.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "pack": "npm run prepare:site && npm run build && electron-builder --dir",
     "dist": "npm run prepare:site && npm run build && electron-builder",

@@ -1,6 +1,6 @@
 # 桌面适配
 
-这里仅封装 BentoPDF 官方页面。`site/` 是生成目录，HTML、CSS 与工具来自固定版本的官方 Simple 发布包，未添加另一套工作台。构建时应用三项有完整校验和保护的桌面兼容补丁，见 [高级验收](ADVANCED-VALIDATION.md)。
+这里仅封装 BentoPDF 官方页面。`site/` 是生成目录，HTML、CSS 与工具来自固定版本的官方 Simple 发布包，未添加另一套工作台。构建时应用四个资源文件上的桌面兼容补丁，均有完整校验和保护，见 [高级验收](ADVANCED-VALIDATION.md)。
 
 ## 命令
 
@@ -40,7 +40,7 @@ npm run pack
 | 合并 PDF | 随包 CoherentPDF 2.5.5；阻断外网下 3+2 页合并已验证 |
 | 其他基础页面处理 | 由上游实现，按具体测试任务记录结果 |
 | 原文编辑器 / PDFium | 使用随包资源与中文回退字体；中英文替换样本已验收，其他字体/排版需另测 |
-| Office 转 PDF | 包含 LibreOffice 与固定中文字体；Word/Excel/PPT 合成样本已验收 |
+| Office 转 PDF | 包含 LibreOffice 与固定中文字体；按平台及版本验收；Intel 冷启动兼容修复见 [Office 启动说明](OFFICE-STARTUP.md) |
 | OCR | 需要 worker/core、语言包、文字层字体，默认配置可能联网获取 |
 | PyMuPDF / Ghostscript | 上游默认运行时按配置加载，需准备对应离线资源 |
 | 数字签名与验证 | 证书链、时间戳或吊销检查可能需要网络与代理配置 |

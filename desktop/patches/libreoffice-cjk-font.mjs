@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-// @matbee/libreoffice-converter 2.5.0 does not ship a CJK font. Install the
+// The pinned upstream browser build does not ship a CJK font. Install the
 // separately pinned OFL font before LibreOfficeKit's first fontconfig scan.
 // Fail closed on upstream changes so this compatibility patch gets reviewed.
 const originalSha256 = '9fffabd06765f4915ff20e2a659bd7d47db26c11509ceb3291d801502576c86e';
@@ -9,18 +9,22 @@ const originalSha256 = '9fffabd06765f4915ff20e2a659bd7d47db26c11509ceb3291d80150
 const initialization = 'try{console.log("[Worker] Setting up Module with explicit paths:",';
 const prefetch = 'try{const desktopFontResponse=await fetch(new URL("/desktop-engines/fonts/NotoSansSC-VF.ttf",self.location.origin));if(!desktopFontResponse.ok)throw new Error("Desktop CJK font unavailable: "+desktopFontResponse.status);const desktopFontBytes=new Uint8Array(await desktopFontResponse.arrayBuffer());console.log("[Worker] Setting up Module with explicit paths:",';
 const moduleConfig = 'self.Module={mainScriptUrlOrBlob:e,';
-const withFont = 'self.Module={preRun:[()=>{self.Module.FS.mkdirTree("/instdir/share/fonts/truetype");self.Module.FS.writeFile("/instdir/share/fonts/truetype/NotoSansSC-VF.ttf",desktopFontBytes);}],mainScriptUrlOrBlob:e,';
+const legacyWithFont = 'self.Module={preRun:[()=>{self.Module.FS.mkdirTree("/instdir/share/fonts/truetype");self.Module.FS.writeFile("/instdir/share/fonts/truetype/NotoSansSC-VF.ttf",desktopFontBytes);}],mainScriptUrlOrBlob:e,';
+// LOK initializes the converter itself. Starting soffice's C main as well can
+// deadlock against LOK's initialization while pthreads proxy filesystem calls.
+// https://github.com/matbeedotcom/libreoffice-document-converter/pull/21
+const withFont = legacyWithFont.replace('self.Module={', 'self.Module={noInitialRun:true,');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function applyCjkFontPatch(bytes) {
-  const text = bytes.toString('utf8');
+  let text = bytes.toString('utf8');
   if (hash(bytes) !== originalSha256) {
     // Idempotence still verifies the complete original, not just a marker.
-    const restored = text.replace(withFont, moduleConfig).replace(prefetch, initialization);
+    const restored = text.replace(withFont, moduleConfig).replace(legacyWithFont, moduleConfig).replace(prefetch, initialization);
     if (restored === text || hash(Buffer.from(restored)) !== originalSha256) {
       throw new Error('LibreOffice worker changed. Review the desktop CJK compatibility patch before packaging.');
     }
-    return { bytes, originalSha256, patchedSha256: hash(bytes) };
+    text = restored;
   }
   if (text.split(moduleConfig).length !== 2 || text.split(initialization).length !== 2) throw new Error('LibreOffice CJK patch anchor must occur exactly once.');
   const patched = Buffer.from(text.replace(initialization, prefetch).replace(moduleConfig, withFont));

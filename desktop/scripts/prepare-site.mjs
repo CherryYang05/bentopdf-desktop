@@ -9,6 +9,7 @@ import { extract } from '@electron-internal/extract-zip';
 import { execFileSync } from 'node:child_process';
 import { applyCjkFontPatch, applyLocalCjkMapping } from '../patches/libreoffice-cjk-font.mjs';
 import { applyOfficeRecovery } from '../patches/office-recovery.mjs';
+import { applyThreadPoolPatch } from '../patches/libreoffice-thread-pool.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const lock = JSON.parse(await readFile(join(desktop, 'upstream.lock.json'), 'utf8'));
@@ -39,6 +40,9 @@ async function prepareCjkFont() {
   const worker = join(site, 'libreoffice-wasm/browser.worker.global.js');
   const patch = applyCjkFontPatch(await readFile(worker));
   await writeFile(worker, patch.bytes);
+  const glue = join(site, 'libreoffice-wasm/soffice.js');
+  const pool = applyThreadPoolPatch(await readFile(glue));
+  await writeFile(glue, pool.bytes);
   const loaders = (await readdir(join(site, 'assets'))).filter(name => /^font-loader-.*\.js$/.test(name));
   if (loaders.length !== 1) throw new Error('Expected one upstream font-loader chunk. Review CJK mapping.');
   const loader = join(site, 'assets', loaders[0]);
@@ -51,6 +55,7 @@ async function prepareCjkFont() {
   await writeFile(officePath, office.bytes);
   return { ...fonts, compatibilityPatches: [
     { file: 'libreoffice-wasm/browser.worker.global.js', originalSha256: patch.originalSha256, patchedSha256: patch.patchedSha256 },
+    { file: 'libreoffice-wasm/soffice.js', originalSha256: pool.originalSha256, patchedSha256: pool.patchedSha256 },
     { file: `assets/${loaders[0]}`, originalSha256: mapping.originalSha256, patchedSha256: mapping.patchedSha256 },
     { file: `assets/${officeLoaders[0]}`, originalSha256: office.originalSha256, patchedSha256: office.patchedSha256 },
   ] };

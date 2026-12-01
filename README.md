@@ -14,6 +14,8 @@ Mac 使用免费 ad-hoc 签名，尚未 Apple 公证；Windows 未做发布者�
 
 Windows x64、Mac arm64 / x64 均已通过 [发布前完整验收](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46129828736) 与 [发布后重新下载、安装、PDF 处理及卸载检查](https://github.com/CherryYang05/bentopdf-desktop/actions/runs/46131647730)。功能样本共 11 项，另有真实 Office worker 卡住后的恢复测试。中文 OCR 在 Mac arm64 的控制样本中有误识，仍需校对；各项结果与边界见 Release 附带的验收报告。
 
+2026-12-01 补测发现：公开 0.1.0 在 Intel Mac 的基础启动和离线合并通过，但 Office 引擎冷启动可在 69% 处卡住。0.1.1 修复候选与回归方式见 [Office 启动说明](desktop/OFFICE-STARTUP.md)；候选未发布，不能把旧版本的安装通过等同于所有功能都正常。
+
 ## 采用的版本
 
 | 项目 | 固定值 |

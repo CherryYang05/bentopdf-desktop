@@ -96,6 +96,7 @@ jobs:
             desktop/artifacts/advanced/*.png
             desktop/artifacts/advanced/*.pdf
             desktop/artifacts/advanced/workflow*.json
+            desktop/artifacts/office-startup/**
           if-no-files-found: warn
           retention-days: 14
   verified-bundle:
